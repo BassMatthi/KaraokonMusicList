@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Bibliothèque musicale</title>
+
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:#f4f5f7;
+    color:#222;
+}
+
+header{
+    background:#222;
+    color:white;
+    padding:25px;
+}
+
+header h1{
+    margin:0;
+}
+
+.controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:15px;
+    margin-top:20px;
+}
+
+.controls input,
+.controls select{
+    padding:10px;
+    border:none;
+    border-radius:8px;
+    font-size:15px;
+}
+
+.controls input{
+    flex:1;
+    min-width:220px;
+}
+
+main{
+    max-width:1200px;
+    margin:auto;
+    padding:25px;
+}
+
+#count{
+    margin-bottom:20px;
+    color:#666;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+    gap:20px;
+}
+
+.card{
+    background:white;
+    border-radius:15px;
+    padding:18px;
+    box-shadow:0 5px 15px rgba(0,0,0,.08);
+    transition:.2s;
+}
+
+.card:hover{
+    transform:translateY(-4px);
+}
+
+.card h2{
+    margin-top:0;
+    margin-bottom:10px;
+    font-size:22px;
+}
+
+.artist{
+    font-weight:bold;
+    color:#444;
+}
+
+.genre{
+    display:inline-block;
+    margin-top:10px;
+    background:#ddeeff;
+    color:#225;
+    padding:5px 10px;
+    border-radius:999px;
+}
+
+.difficulty{
+    margin-top:12px;
+    font-weight:bold;
+}
+
+.tags{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:15px;
+}
+
+.tag{
+    background:#ececec;
+    padding:5px 10px;
+    border-radius:999px;
+    font-size:13px;
+}
+
+</style>
+</head>
+<body>
+
+<header>
+
+<h1>🎵 Bibliothèque musicale</h1>
+
+<div class="controls">
+
+<input
+id="search"
+type="text"
+placeholder="Rechercher...">
+
+<select id="sort">
+<option value="Nom">Nom</option>
+<option value="Artiste">Artiste</option>
+<option value="Genre">Genre</option>
+<option value="Difficulte">Difficulté</option>
+</select>
+
+<select id="genreFilter">
+<option value="">Tous les genres</option>
+</select>
+
+<select id="difficultyFilter">
+<option value="">Toutes les difficultés</option>
+<option value="1">⭐ 1</option>
+<option value="2">⭐⭐ 2</option>
+<option value="3">⭐⭐⭐ 3</option>
+</select>
+
+</div>
+
+</header>
+
+<main>
+
+<div id="count"></div>
+
+<div id="list" class="grid"></div>
+
+</main>
+
+<script>
+
+const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQXAP6t0APNZy7B4ryA_zEFV5j54XfbLwn8lqEHQplgKGDmJ2mpj_3OV6m6fpNBFWxIGeBCagDx-g_B/pub?output=csv";
+
+let songs=[];
+
+function stars(level){
+    return "⭐".repeat(Number(level));
+}
+
+function load(){
+
+Papa.parse(CSV_URL,{
+    download:true,
+    header:true,
+    skipEmptyLines:true,
+
+    complete:(results)=>{
+
+        songs=results.data.map(row=>({
+
+            Nom:row.Nom?.trim()||"",
+            Artiste:row.Artiste?.trim()||"",
+            Genre:row.Genre?.trim()||"",
+            Difficulte:Number(row.Difficulte)||1,
+
+            Tags:(row.Tags||"")
+                .split("|")
+                .map(t=>t.trim())
+                .filter(Boolean)
+
+        }));
+
+        initGenres();
+        render();
+
+    }
+
+});
+
+}
+
+function initGenres(){
+
+const genres=[...new Set(songs.map(s=>s.Genre))].sort();
+
+const select=document.getElementById("genreFilter");
+
+genres.forEach(g=>{
+
+const o=document.createElement("option");
+o.value=g;
+o.textContent=g;
+select.appendChild(o);
+
+});
+
+}
+
+function render(){
+
+const search=document.getElementById("search").value.toLowerCase();
+
+const genre=document.getElementById("genreFilter").value;
+
+const difficulty=document.getElementById("difficultyFilter").value;
+
+const sort=document.getElementById("sort").value;
+
+let filtered=songs.filter(song=>{
+
+const txt=(
+song.Nom+" "+
+song.Artiste+" "+
+song.Genre+" "+
+song.Tags.join(" ")
+).toLowerCase();
+
+return(
+txt.includes(search)
+&&
+(!genre || song.Genre===genre)
+&&
+(!difficulty || song.Difficulte==difficulty)
+);
+
+});
+
+filtered.sort((a,b)=>{
+
+if(sort==="Difficulte")
+return a.Difficulte-b.Difficulte;
+
+return a[sort].localeCompare(b[sort]);
+
+});
+
+document.getElementById("count").textContent=
+filtered.length+" résultat(s)";
+
+const container=document.getElementById("list");
+
+container.innerHTML="";
+
+filtered.forEach(song=>{
+
+const div=document.createElement("div");
+
+div.className="card";
+
+div.innerHTML=`
+
+<h2>${song.Nom}</h2>
+
+<div class="artist">👤 ${song.Artiste}</div>
+
+<div class="genre">${song.Genre}</div>
+
+<div class="difficulty">
+${stars(song.Difficulte)}
+</div>
+
+<div class="tags">
+
+${song.Tags.map(tag=>`
+<div class="tag">${tag}</div>
+`).join("")}
+
+</div>
+
+`;
+
+container.appendChild(div);
+
+});
+
+}
+
+["search","sort","genreFilter","difficultyFilter"]
+.forEach(id=>{
+
+document.getElementById(id)
+.addEventListener("input",render);
+
+document.getElementById(id)
+.addEventListener("change",render);
+
+});
+
+load();
+
+</script>
+
+</body>
+</html>
