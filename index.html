@@ -212,6 +212,11 @@ main{
     color:white;
 }
 
+.music-tag.tag-new{
+    background:#d32f2f;
+    color:white;
+}
+
 /* Décennies */
 
 .tag.tag-decade{
@@ -221,6 +226,28 @@ main{
 
 .tag.tag-decade.selected{
     background:#09d135;
+    color:white;
+}
+
+.music-tag.tag-decade{
+    background:#09d135;
+    color:white;
+}
+
+/* Langues */
+
+.tag.tag-language{
+    background:#855907;
+    color:white;
+}
+
+.tag.tag-language.selected{
+    background:#ffa600;
+    color:white;
+}
+
+.music-tag.tag-language{
+    background:#ffa600;
     color:white;
 }
 
@@ -401,10 +428,20 @@ main{
         label:"60-70s",
         className:"tag-decade",
         order:15
+    },
+    "Français":{
+        label:"Français",
+        className:"tag-language",
+        order:20
+    },
+    "Anglais":{
+        label:"Anglais",
+        className:"tag-language",
+        order:21
     }
     };
 
-    const API_URL="https://script.google.com/macros/s/AKfycbwg3xisGNuqkRm-aoKKTniwIe5vSvPxkaHXn-UaLT3KTLJCPW7OQqwgJAcTTvDng5eM8w/exec";
+    const API_URL="https://script.google.com/macros/s/AKfycbz3zhjGiAVetqW9-xcnHrYtA1XcYDyqB4kPEvqF8t1qYmVt_NzWAvHEOGkHNBm1VbR9xw/exec";
     
     const REFRESH_TIME=10000; // 10 secondes
     const STORAGE_KEY="music_library_cache";
@@ -795,16 +832,27 @@ async function load(){
         <div class="tags">
 
             ${song.Tags
-            .filter(tag=>tag!="new")
-            .map(tag=>{
+                .filter(tag => tag != "new")
+                .sort((a,b)=>{
 
-            const info=getTagInfo(tag);
+                    const oa=getTagInfo(a).order;
+                    const ob=getTagInfo(b).order;
 
-            return `
-                <div class="tag ${info.className}">
-                    ${info.label}
-                </div>
-            `;
+                    if(oa!==ob)
+                        return oa-ob;
+
+                    return getTagInfo(a).label.localeCompare(getTagInfo(b).label);
+
+                })
+                .map(tag=>{
+
+                    const info=getTagInfo(tag);
+
+                    return `
+                        <div class="tag music-tag ${info.className}">
+                            ${info.label}
+                        </div>
+                    `;
 
             }).join("")}
 
