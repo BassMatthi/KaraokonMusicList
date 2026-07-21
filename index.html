@@ -31,6 +31,43 @@ header h1{
     margin:0;
 }
 
+
+header{
+    background:#222;
+    color:white;
+    padding:25px;
+    text-align:center;
+}
+
+.header-logo{
+
+    width:200px;
+    height:200px;
+
+    object-fit:cover;
+    border-radius:50%;
+
+    margin-bottom:12px;
+
+    box-shadow:0 1px 15px rgba(0,0,0,.1);
+
+}
+
+header h1{
+    margin:0;
+}
+
+.subtitle{
+
+    margin-top:8px;
+    margin-bottom:24px;
+
+    color:#bbb;
+
+    font-size:15px;
+
+}
+
 .controls{
     display:flex;
     flex-wrap:wrap;
@@ -206,38 +243,109 @@ main{
 
 }
 
+#loadingScreen{
+
+    position:fixed;
+    inset:0;
+
+    background:#f4f5f7;
+
+    display:flex;
+    flex-direction:column;
+
+    justify-content:center;
+    align-items:center;
+
+    z-index:9999;
+
+}
+
+.loadingLogo{
+
+    width:110px;
+    height:110px;
+
+    border-radius:50%;
+
+    margin-bottom:25px;
+
+    box-shadow:0 8px 30px rgba(0,0,0,.2);
+
+}
+
+.loader{
+
+    width:42px;
+    height:42px;
+
+    border:5px solid #ddd;
+    border-top-color:#222;
+
+    border-radius:50%;
+
+    animation:spin .8s linear infinite;
+
+}
+
+@keyframes spin{
+
+    to{
+        transform:rotate(360deg);
+    }
+
+}
+
 </style>
 </head>
 <body>
 
-<header>
+<div id="loadingScreen">
 
-<h1>Bibliothèque Born To Sing Alive</h1>
+    <img src="logo.png" class="loadingLogo">
 
-<div class="controls">
+    <h2>Chargement de la bibliothèque...</h2>
 
-<input
-id="search"
-type="text"
-placeholder="Rechercher...">
-
-<select id="sort">
-<option value="Nom">Nom</option>
-<option value="Artiste">Artiste</option>
-<option value="Difficulte">Difficulté</option>
-</select>
-
-
-<select id="difficultyFilter">
-<option value="">Toutes les difficultés</option>
-<option value="1">⭐ 1</option>
-<option value="2">⭐⭐ 2</option>
-<option value="3">⭐⭐⭐ 3</option>
-</select>
-
-<div id="tagFilter" class="tag-filter"></div>
+    <div class="loader"></div>
 
 </div>
+<header>
+
+    <img
+        src="logo.png"
+        class="header-logo"
+        alt="Logo">
+
+    <h1>Toutes les musiques</h1>
+
+    <div class="subtitle">
+        Choisissez votre prochaine chanson
+    </div>
+
+
+    <div class="controls">
+
+    <input
+    id="search"
+    type="text"
+    placeholder="Rechercher...">
+
+    <select id="sort">
+    <option value="Nom">Nom</option>
+    <option value="Artiste">Artiste</option>
+    <option value="Difficulte">Difficulté</option>
+    </select>
+
+
+    <select id="difficultyFilter">
+    <option value="">Toutes les difficultés</option>
+    <option value="1">⭐ 1</option>
+    <option value="2">⭐⭐ 2</option>
+    <option value="3">⭐⭐⭐ 3</option>
+    </select>
+
+    <div id="tagFilter" class="tag-filter"></div>
+
+    </div>
 
 </header>
 
@@ -356,8 +464,6 @@ placeholder="Rechercher...">
 
     }
 
-
-
 function loadCache(){
 
     const raw=localStorage.getItem(STORAGE_KEY);
@@ -391,7 +497,7 @@ function loadCache(){
 
         initTags();
         render();
-
+        hideLoading();
 
         return true;
 
@@ -481,7 +587,7 @@ async function load(){
             initTags();
 
             render();
-
+            hideLoading();
 
 
             console.log(
@@ -763,6 +869,12 @@ async function load(){
         REFRESH_TIME
     );
     
+
+    function hideLoading(){
+        document
+            .getElementById("loadingScreen")
+            .style.display="none";
+    }
     </script>
 
 </body>
