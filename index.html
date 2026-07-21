@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<title>Bibliothèque musicale</title>
+<title>Born To Sing Alive</title>
 
 <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 
@@ -91,14 +91,6 @@ main{
     color:#444;
 }
 
-.genre{
-    display:inline-block;
-    margin-top:10px;
-    background:#ddeeff;
-    color:#225;
-    padding:5px 10px;
-    border-radius:999px;
-}
 
 .difficulty{
     margin-top:12px;
@@ -119,13 +111,108 @@ main{
     font-size:13px;
 }
 
+.card.unavailable{
+    opacity:0.55;
+    background:#eeeeee;
+}
+
+.card.unavailable:hover{
+    transform:none;
+}
+
+.unavailable-label{
+    display:inline-block;
+    margin-bottom:10px;
+    background:#999;
+    color:white;
+    padding:5px 10px;
+    border-radius:999px;
+    font-weight:bold;
+}
+
+.unavailable-singer{
+    margin-top:10px;
+    color:#555;
+    font-style:italic;
+}
+
+.tag-filter{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    width:100%;
+    margin-top:5px;
+}
+
+
+.tag-filter .tag{
+    cursor:pointer;
+    background:#251149;
+    transition:.2s;
+}
+
+
+/*.tag-filter .tag:hover{
+    background:#220950;
+}*/
+
+
+
+.tag.selected{
+    background:rgb(7, 112, 173);
+    color:white;
+}
+
+/* Nouveauté */
+
+.tag.tag-new{
+    background:#8b0000;
+    color:white;
+}
+
+.tag.tag-new.selected{
+    background:#d32f2f;
+    color:white;
+}
+
+/* Décennies */
+
+.tag.tag-decade{
+    background:#0a4e13;
+    color:white;
+}
+
+.tag.tag-decade.selected{
+    background:#09d135;
+    color:white;
+}
+
+.new-badge{
+
+    display:inline-block;
+
+    background:#d32f2f;
+    color:white;
+
+    font-weight:bold;
+
+    padding:6px 12px;
+
+    border-radius:999px;
+
+    margin-bottom:12px;
+
+    box-shadow:0 3px 10px rgba(211,47,47,.35);
+
+}
+
 </style>
 </head>
 <body>
 
 <header>
 
-<h1>🎵 Bibliothèque musicale</h1>
+<h1>Bibliothèque Born To Sing Alive</h1>
 
 <div class="controls">
 
@@ -137,13 +224,9 @@ placeholder="Rechercher...">
 <select id="sort">
 <option value="Nom">Nom</option>
 <option value="Artiste">Artiste</option>
-<option value="Genre">Genre</option>
 <option value="Difficulte">Difficulté</option>
 </select>
 
-<select id="genreFilter">
-<option value="">Tous les genres</option>
-</select>
 
 <select id="difficultyFilter">
 <option value="">Toutes les difficultés</option>
@@ -151,6 +234,8 @@ placeholder="Rechercher...">
 <option value="2">⭐⭐ 2</option>
 <option value="3">⭐⭐⭐ 3</option>
 </select>
+
+<div id="tagFilter" class="tag-filter"></div>
 
 </div>
 
@@ -166,156 +251,519 @@ placeholder="Rechercher...">
 
 <script>
 
-const CSV_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQXAP6t0APNZy7B4ryA_zEFV5j54XfbLwn8lqEHQplgKGDmJ2mpj_3OV6m6fpNBFWxIGeBCagDx-g_B/pub?output=csv";
+    const TAG_DEFINITIONS={
 
-let songs=[];
+    "new":{
+        label:"🆕 Nouveau",
+        className:"tag-new",
+        order:0
+    },
 
-function stars(level){
-    return "⭐".repeat(Number(level));
-}
+    "2020s":{
+        label:"2020s",
+        className:"tag-decade",
+        order:10
+    },
 
-function load(){
+    "2010s":{
+        label:"2010s",
+        className:"tag-decade",
+        order:11
+    },
 
-Papa.parse(CSV_URL,{
-    download:true,
-    header:true,
-    skipEmptyLines:true,
+    "2000s":{
+        label:"2000s",
+        className:"tag-decade",
+        order:12
+    },
 
-    complete:(results)=>{
+    "90s":{
+        label:"90s",
+        className:"tag-decade",
+        order:13
+    },
 
-        songs=results.data.map(row=>({
+    "80s":{
+        label:"80s",
+        className:"tag-decade",
+        order:14
+    },
+
+    "60-70s":{
+        label:"60-70s",
+        className:"tag-decade",
+        order:15
+    }
+    };
+
+    const API_URL="https://script.google.com/macros/s/AKfycbwg3xisGNuqkRm-aoKKTniwIe5vSvPxkaHXn-UaLT3KTLJCPW7OQqwgJAcTTvDng5eM8w/exec";
+    
+    const REFRESH_TIME=10000; // 10 secondes
+    const STORAGE_KEY="music_library_cache";
+
+    let songs=[];
+    let version=null;
+    
+    let selectedTags=[];
+    
+    function stars(level){
+        return "⭐".repeat(Number(level));
+    }
+    
+    
+    /*
+        Transforme la réponse API dans
+        le format utilisé actuellement par la page
+    */
+    function parseSongs(data){
+
+        return data.map(row=>({
 
             Nom:row.Nom?.trim()||"",
             Artiste:row.Artiste?.trim()||"",
-            Genre:row.Genre?.trim()||"",
             Difficulte:Number(row.Difficulte)||1,
 
-            Tags:(row.Tags||"")
-                .split("|")
-                .map(t=>t.trim())
-                .filter(Boolean)
+            Disponible:
+                row.Disponible === true ||
+                row.Disponible === "true",
+
+            Chanteur:row.Chanteur?.trim()||"",
+            IdPassage:row.IdPassage||null,
+
+            Tags:Array.isArray(row.Tags)
+                ? row.Tags
+                : (row.Tags||"")
+                    .split("|")
+                    .map(t=>t.trim())
+                    .filter(Boolean)
 
         }));
 
-        initGenres();
-        render();
+    }
+    
+    
+    function saveCache(){
+
+        const cache={
+            version:version,
+            songs:songs
+        };
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(cache)
+        );
 
     }
 
-});
+
+
+function loadCache(){
+
+    const raw=localStorage.getItem(STORAGE_KEY);
+
+
+    if(!raw)
+        return false;
+
+
+    try{
+
+        const cache=JSON.parse(raw);
+
+
+        if(!cache.songs || !cache.version)
+            return false;
+
+
+        songs=cache.songs;
+        version=cache.version;
+
+
+        console.log(
+            "Bibliothèque chargée depuis le cache",
+            songs.length,
+            "musiques",
+            "version",
+            version
+        );
+
+
+        initTags();
+        render();
+
+
+        return true;
+
+    }
+    catch(error){
+
+        console.error(
+            "Cache invalide",
+            error
+        );
+
+        localStorage.removeItem(STORAGE_KEY);
+
+        return false;
+
+    }
 
 }
 
-function initGenres(){
+    /*
+        Chargement initial + refresh
+    */
+async function load(){
 
-const genres=[...new Set(songs.map(s=>s.Genre))].sort();
+    try{
 
-const select=document.getElementById("genreFilter");
 
-genres.forEach(g=>{
+        let url=API_URL+"?api=musiques";
 
-const o=document.createElement("option");
-o.value=g;
-o.textContent=g;
-select.appendChild(o);
 
-});
+        if(version!==null){
 
+            url+="&version="+
+                encodeURIComponent(version);
+
+        }
+
+
+
+        const response=await fetch(url);
+
+
+        if(!response.ok){
+
+            throw new Error("Erreur API");
+
+        }
+
+
+
+        const result=await response.json();
+
+
+
+        console.log("API:",result);
+
+
+
+        if(result.version!==undefined){
+
+            version=result.version;
+
+        }
+
+
+
+        if(result.changed===false){
+
+            console.log(
+                "Cache déjà à jour"
+            );
+
+            return;
+
+        }
+
+
+
+        if(result.data){
+
+
+            songs=parseSongs(result.data);
+
+
+            saveCache();
+
+            initTags();
+
+            render();
+
+
+
+            console.log(
+                "Cache mis à jour :",
+                songs.length,
+                "musiques"
+            );
+
+
+        }
+
+        }
+        catch(error){
+
+
+            console.error(
+                "Impossible de charger la bibliothèque",
+                error
+            );
+
+
+        }
 }
 
-function render(){
+    
+    function initTags(){
 
-const search=document.getElementById("search").value.toLowerCase();
+        const tags=[...new Set(
+            songs.flatMap(song=>song.Tags)
+        )];
 
-const genre=document.getElementById("genreFilter").value;
+        tags.sort((a,b)=>{
 
-const difficulty=document.getElementById("difficultyFilter").value;
+            const da=TAG_DEFINITIONS[a];
+            const db=TAG_DEFINITIONS[b];
 
-const sort=document.getElementById("sort").value;
+            const oa=da?.order ?? 1000;
+            const ob=db?.order ?? 1000;
 
-let filtered=songs.filter(song=>{
+            if(oa!==ob)
+                return oa-ob;
 
-const txt=(
-song.Nom+" "+
-song.Artiste+" "+
-song.Genre+" "+
-song.Tags.join(" ")
-).toLowerCase();
+            return a.localeCompare(b);
 
-return(
-txt.includes(search)
-&&
-(!genre || song.Genre===genre)
-&&
-(!difficulty || song.Difficulte==difficulty)
-);
+        });
 
-});
+        const container=document.getElementById("tagFilter");
 
-filtered.sort((a,b)=>{
+        container.innerHTML="";
 
-if(sort==="Difficulte")
-return a.Difficulte-b.Difficulte;
+        tags.forEach(tag=>{
 
-return a[sort].localeCompare(b[sort]);
+            const info=getTagInfo(tag);
 
-});
+            const div=document.createElement("div");
 
-document.getElementById("count").textContent=
-filtered.length+" résultat(s)";
+            div.className="tag "+info.className;
 
-const container=document.getElementById("list");
+            div.textContent=info.label;
 
-container.innerHTML="";
+            if(selectedTags.includes(tag))
+                div.classList.add("selected");
 
-filtered.forEach(song=>{
+            div.onclick=()=>{
 
-const div=document.createElement("div");
+                if(selectedTags.includes(tag)){
 
-div.className="card";
+                    selectedTags=
+                        selectedTags.filter(t=>t!==tag);
 
-div.innerHTML=`
+                    div.classList.remove("selected");
 
-<h2>${song.Nom}</h2>
+                }else{
 
-<div class="artist">👤 ${song.Artiste}</div>
+                    selectedTags.push(tag);
 
-<div class="genre">${song.Genre}</div>
+                    div.classList.add("selected");
 
-<div class="difficulty">
-${stars(song.Difficulte)}
-</div>
+                }
 
-<div class="tags">
+                render();
 
-${song.Tags.map(tag=>`
-<div class="tag">${tag}</div>
-`).join("")}
+            };
 
-</div>
+            container.appendChild(div);
 
-`;
+        });
 
-container.appendChild(div);
+        }
 
-});
+    function render(){
+    
+    const search=document.getElementById("search").value.toLowerCase();
+    
+    
+    const difficulty=document.getElementById("difficultyFilter").value;
+    const tags=selectedTags;
 
-}
+    const sort=document.getElementById("sort").value;
+    
+    
+    let filtered=songs.filter(song=>{
+    
+    
+    const txt=(
+    
+    song.Nom+" "+
+    song.Artiste+" "+
+    song.Tags.join(" ")
+    
+    ).toLowerCase();
+    
+    
+    return(
+    
+    txt.includes(search)
+    
+    &&
+    
+    (!difficulty || song.Difficulte==difficulty)
+    
+    &&
+    (
+        tags.length===0 ||
+        tags.every(tag=>song.Tags.includes(tag))
+    )
+    );
+    
+    
+    });
+    
+    
+    
+    filtered.sort((a,b)=>{
+    
+    
+    if(sort==="Difficulte")
+        return a.Difficulte-b.Difficulte;
+    
+    
+    return a[sort].localeCompare(b[sort]);
+    
+    });
+    
+    
+    
+    document.getElementById("count").textContent=
+    filtered.length+" résultat(s)";
+    
+    
+    
+    const container=document.getElementById("list");
+    
+    container.innerHTML="";
+    
+    
+    
+    filtered.forEach(song=>{
+    
+    
+    const div=document.createElement("div");
 
-["search","sort","genreFilter","difficultyFilter"]
-.forEach(id=>{
+    div.className="card";
 
-document.getElementById(id)
-.addEventListener("input",render);
+    if(!song.Disponible){
+        div.classList.add("unavailable");
+    }
+    
+    
+    div.innerHTML=`
+        ${song.Tags.includes("new") ? `
+        <div class="new-badge">
+        🆕 Nouveau
+        </div>
+        ` : ""}
+        ${!song.Disponible ? `
+        <div class="unavailable-label">
+        🚫 Indisponible
+        </div>
+        ` : ""}
 
-document.getElementById(id)
-.addEventListener("change",render);
 
-});
+        <h2>${song.Nom}</h2>
 
-load();
+        <div class="artist">
+        👤 ${song.Artiste}
+        </div>
 
-</script>
+
+        ${!song.Disponible ? `
+        <div class="unavailable-singer">
+        Demandée par : ${song.Chanteur}
+        </div>
+        ` : ""}
+
+
+      
+
+
+        <div class="difficulty">
+        ${stars(song.Difficulte)}
+        </div>
+
+
+        <div class="tags">
+
+            ${song.Tags
+            .filter(tag=>tag!="new")
+            .map(tag=>{
+
+            const info=getTagInfo(tag);
+
+            return `
+                <div class="tag ${info.className}">
+                    ${info.label}
+                </div>
+            `;
+
+            }).join("")}
+
+        </div>
+
+        `;
+    
+    
+    container.appendChild(div);
+    
+    
+    });
+    
+    
+    }
+    
+    function getTagInfo(tag){
+
+        return TAG_DEFINITIONS[tag] ?? {
+            label: tag,
+            className: "",
+            order: 1000
+        };
+
+    }
+    
+    
+    ["search","sort","difficultyFilter"]
+    .forEach(id=>{
+    
+    
+    document.getElementById(id)
+    .addEventListener("input",render);
+    
+    
+    document.getElementById(id)
+    .addEventListener("change",render);
+    
+    
+    });
+    
+    
+    
+    // Premier chargement
+    const hasCache=loadCache();
+
+
+    if(!hasCache){
+
+        load();
+
+    }
+    else{
+
+        // Validation en arrière-plan
+        load();
+
+    }
+
+    setInterval(
+        load,
+        REFRESH_TIME
+    );
+    
+    </script>
 
 </body>
 </html>
