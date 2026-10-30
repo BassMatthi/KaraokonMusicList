@@ -200,6 +200,20 @@ main{
     color:white;
 }
 
+.tag.tag-priority{
+    background:#2c2c2c;
+    color:white;
+}
+
+.tag.tag-priority.selected{
+    background:#000000;
+    color:white;
+}
+
+.music-tag.tag-priority{
+    background:#000000;
+    color:white;
+}
 /* Nouveauté */
 
 .tag.tag-new{
@@ -345,10 +359,9 @@ main{
     <h1>Toutes les musiques</h1>
 
     <div class="subtitle">
-        Choisissez votre chanson et allez voir Matthieu pour vous inscrire !
-        (le grand aux cheveux long avec un tshirt rouge là)<br>
-        Une chanson maximum par personne en simultané, vous pourrez vous réinscrire après être passé ! <br>
-        L'ordre est susceptible de changer en fonction du style et du rythme de la chanson !
+        Choisissez votre chanson et allez voir Matthieu pour vous inscrire !<br>
+        Vous ne pouvez vous inscrire que sur UNE musique à la fois, vous pourrez vous réinscrire après être passé ! <br>
+        L'ordre est susceptible de changer en fonction du style et de l'énergie de la chanson, les musiques "Spéciales" sont prioritaires !
     </div>
 
 
@@ -391,6 +404,11 @@ main{
 
     const TAG_DEFINITIONS={
 
+    "prioritaire":{
+        label:"⭐ Spéciale",
+        className:"tag-priority",
+        order:-1
+    },
     "new":{
         label:"🆕 Nouveau",
         className:"tag-new",
@@ -772,6 +790,22 @@ async function load(){
     
     });
     
+    /*filtered.sort((a,b)=>{
+
+        // Les musiques prioritaires passent toujours en premier
+        const aPriority = a.Tags.includes("Prioritaire");
+        const bPriority = b.Tags.includes("Prioritaire");
+
+        if(aPriority !== bPriority)
+            return aPriority ? -1 : 1;
+
+        // Tri secondaire choisi par l'utilisateur
+        if(sort==="Difficulte")
+            return a.Difficulte-b.Difficulte;
+
+        return a[sort].localeCompare(b[sort]);
+
+    });*/
     
     
     document.getElementById("count").textContent=
